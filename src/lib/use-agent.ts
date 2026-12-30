@@ -79,7 +79,7 @@ const describe = (name: string, input: unknown) => {
 };
 
 type Convo = { history: ModelMessage[]; token: string | null };
-export type Recording = { id: string; prompt: string; model: string; at: string; trace: [number, Action][] };
+export type Recording = { id: string; prompt: string; at: string; trace: [number, Action][] };
 const KEY = "acme-ui-agent:v1";
 
 export function useAgent(lang: Lang, onLeft: (n: number) => void) {

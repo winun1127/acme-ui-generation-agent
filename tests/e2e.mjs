@@ -97,6 +97,19 @@ async function pages() {
   await shot(page, "system");
   if (dir) await page.screenshot({ path: `${dir}/system-full.png`, fullPage: true });
 }
+async function replay() {
+  const page = await open();
+  await page.route("**/api/agent", () => assert.fail("재생 중에는 모델을 부르지 않아야 합니다"));
+  await page.goto(base);
+  await page.getByRole("button", { name: "창고 재고 비교와 주문" }).click();
+  await page.waitForTimeout(6000);
+  await shot(page, "replay");
+  await page.getByRole("button", { name: "끝으로 가기" }).click();
+  await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "창고 재고 비교" }).waitFor();
+  await page.getByText("디자인 규칙 10개 중 10개 통과").waitFor();
+  await page.waitForTimeout(500);
+  await shot(page, "replay-end");
+}
 async function phone() {
   const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   for (const path of ["/", "/design-system", "/?lang=en"]) {
@@ -110,7 +123,7 @@ async function phone() {
   await page.waitForTimeout(1200);
   await shot(page, "phone-work");
 }
-const checks = { generate, sealed, errors, pages, phone };
+const checks = { generate, sealed, errors, pages, replay, phone };
 const result = await Promise.allSettled(Object.values(checks).map((f) => f()));
 Object.keys(checks).forEach((k, i) => console.log(result[i].status === "fulfilled" ? "통과" : "실패", k, result[i].reason?.message?.slice(0, 900) ?? ""));
 if (problems.length) console.log("콘솔 오류:", [...new Set(problems)].slice(0, 8));

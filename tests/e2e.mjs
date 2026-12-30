@@ -45,12 +45,12 @@ async function generate() {
   assert.match(out[2][0], /DESIGN .*rocket/);
   assert.match(out[3][0], /read-only/);
   assert.match(out[5][0], /No problems/, out[5][0]);
-  await page.frameLocator("iframe").getByRole("heading", { name: "오늘의 출고" }).waitFor();
+  await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "오늘의 출고" }).waitFor();
   await page.getByText("디자인 규칙 10개 중 10개 통과").waitFor();
   await page.waitForTimeout(700);
   await shot(page, "work");
   await page.reload();
-  await page.frameLocator("iframe").getByRole("heading", { name: "오늘의 출고" }).waitFor();
+  await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "오늘의 출고" }).waitFor();
   await page.getByRole("button", { name: "코드", exact: true }).click();
   await shot(page, "code");
   const [zip] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "코드 내려받기" }).click()]);
@@ -70,7 +70,7 @@ export default function App() { const [s, set] = useState("wait"); useEffect(() 
   await page.goto(base);
   await page.getByLabel("요청 내용").fill("x");
   await page.keyboard.press("Enter");
-  await page.frameLocator("iframe").getByText("done:", { exact: true }).waitFor({ timeout: 10000 });
+  await page.frameLocator("iframe:not([aria-hidden])").getByText("done:", { exact: true }).waitFor({ timeout: 10000 });
   assert.equal(leaked, false);
   problems.splice(0, problems.length, ...problems.filter((p) => !/Content Security Policy|sandbox/i.test(p)));
 }
@@ -89,7 +89,7 @@ async function pages() {
   await shot(page, "home");
   for (const [name, text] of [["오늘 출고 현황", "오늘 출고 현황"], ["반품 처리", "반품"]]) {
     await page.getByRole("button", { name }).first().click();
-    await page.frameLocator("iframe").getByRole("heading", { name: text, exact: true }).waitFor();
+    await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: text, exact: true }).waitFor();
     await page.getByRole("button", { name: "새로 만들기" }).click();
   }
   await page.goto(`${base}/design-system`);

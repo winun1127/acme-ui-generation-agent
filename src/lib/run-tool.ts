@@ -1,7 +1,7 @@
 import { catalog } from "#registry/catalog.ts";
 import registry from "~/generated/registry.json";
 import { schemas, type ToolName } from "./agent/tools";
-import { checkDesign, rules } from "./design-check";
+import { addImports, checkDesign, rules } from "./design-check";
 import { inspect } from "./preview";
 import { ENTRY, full, isShared, type Files } from "./project";
 
@@ -9,6 +9,10 @@ export type Outcome = { output: string; failed?: boolean; issues?: number; write
 const props = registry.props as Record<string, string>;
 const demos = registry.demos as Record<string, string>;
 
+const saved = (note: string, path: string, content: string): Outcome => {
+  const { code, added } = addImports(content);
+  return { output: added.length ? `${note} Added missing imports: ${added.join(", ")}.` : note, write: { path, content: code } };
+};
 const clean = (path: string) => {
   const p = path.startsWith("/") ? path : `/${path}`;
   return /^\/src\/[\w./-]{1,80}$/.test(p) && !p.includes("..") ? p : null;
@@ -48,13 +52,13 @@ export async function runTool(name: string, input: unknown, own: Files): Promise
     if (isShared(path)) return { output: "This file belongs to the design system and is read-only. Compose components in /src/App.tsx or /src/parts instead.", failed: true };
     if (name === "write_file") {
       if (!/\.(tsx|ts)$/.test(path)) return { output: "Only .tsx and .ts files can be written.", failed: true };
-      return { output: `Wrote ${path} (${data.content.split("\n").length} lines).`, write: { path, content: data.content } };
+      return saved(`Wrote ${path} (${data.content.split("\n").length} lines).`, path, data.content);
     }
     const code = own[path];
     if (code === undefined) return { output: "No such file.", failed: true };
     const count = data.old_text ? code.split(data.old_text).length - 1 : 0;
     if (count !== 1) return { output: count ? `old_text occurs ${count} times. Include more surrounding text so it is unique.` : "old_text was not found. Read the file and copy the text exactly.", failed: true };
-    return { output: `Edited ${path}.`, write: { path, content: code.replace(data.old_text, () => data.new_text) } };
+    return saved(`Edited ${path}.`, path, code.replace(data.old_text, () => data.new_text));
   }
 
   if (!own[ENTRY]) return { output: "/src/App.tsx does not exist yet.", failed: true };

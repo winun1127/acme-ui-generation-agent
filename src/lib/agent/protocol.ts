@@ -12,6 +12,8 @@ export type AgentRequest = {
 
 export type AgentEvent =
   | { t: "think" }
+  /** 모델 호출 한도에 걸려 이만큼 기다린 뒤 이어서 합니다. */
+  | { t: "wait"; s: number }
   | { t: "text"; d: string }
   | { t: "tool"; id: string; name: string }
   | { t: "args"; id: string; d: string }
@@ -19,7 +21,7 @@ export type AgentEvent =
   | { t: "end"; append: ModelMessage[]; token: string; finish: string; left: number | null; tokens: { input: number; output: number } }
   | { t: "error"; code: ErrorCode };
 
-export type ErrorCode = "off" | "visitor" | "budget" | "long" | "steps" | "bad" | "model";
+export type ErrorCode = "off" | "visitor" | "budget" | "busy" | "long" | "steps" | "bad" | "model";
 
 export const limits = {
   /** 요청 하나에 Agent가 생각하고 도구를 쓰는 최대 횟수 */
@@ -28,5 +30,5 @@ export const limits = {
   promptChars: 2000,
   imageBytes: 1_500_000,
   historyBytes: 3_000_000,
-  resultChars: 24_000,
+  resultChars: 60_000,
 };

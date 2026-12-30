@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkDesign } from "../src/lib/design-check.ts";
+import { addImports, checkDesign } from "../src/lib/design-check.ts";
 
 const { icons } = JSON.parse(readFileSync("src/generated/registry.json", "utf8"));
 const hit = (code: string) => [...new Set(checkDesign({ "/src/App.tsx": code }, icons).findings.map((f) => f.rule))];
@@ -28,4 +28,17 @@ test("정상 표현을 오탐하지 않는다", () => {
   assert.deepEqual(hit(`const a = { id: "#204811" }; <p className="text-label text-ink">#3</p>`), []);
   assert.deepEqual(hit(`import { DataTable, type Column } from "@/components/acme"; <Icon name="box" className="text-warn" />`), []);
   assert.deepEqual(hit(`<div className="border-line border-b w-[32rem]" />`), []);
+});
+
+test("팝업의 주요 버튼은 따로 세고, 직접 만든 팝업은 잡는다", () => {
+  const brand = '<Button tone="brand" onClick={() => go()}>x</Button>';
+  const hits = (code: string) => checkDesign({ "/src/App.tsx": code }, ["plus"]).findings.map((f) => f.rule);
+  assert.deepEqual(hits(`<main>${brand}<Dialog open actions={${brand}}>a</Dialog></main>`), []);
+  assert.deepEqual(hits(`<main>${brand}${brand}</main>`), ["one-brand"]);
+  assert.deepEqual(hits('<div className="fixed inset-0">{go(() => alert("x"))}</div>'), ["use-component", "use-component"]);
+});
+test("빠뜨린 import를 채운다", () => {
+  assert.equal(addImports('import { Panel } from "@/components/acme";\n<Panel><Tag /></Panel>').code.split("\n")[0], 'import { Panel, Tag } from "@/components/acme";');
+  assert.deepEqual(addImports('import {\n  Panel,\n  Tag,\n} from "@/components/acme";\n<Panel><Tag /></Panel>').added, []);
+  assert.deepEqual(addImports("function Tag() {}\n<Tag />").added, []);
 });

@@ -14,13 +14,14 @@ export type Item =
   | { kind: "stopped" }
   | { kind: "error"; code: ErrorCode };
 
-export type State = { items: Item[]; files: Files; running: boolean; thinking: boolean; replay: "off" | "playing" | "done" };
+export type State = { items: Item[]; files: Files; running: boolean; thinking: boolean; wait?: number; replay: "off" | "playing" | "done" };
 /** 화면은 이 동작들만으로 바뀝니다. 그래서 순서대로 저장하면 실행 기록이 되고, 다시 넣으면 재생됩니다. */
 export type Action =
   | { a: "reset"; files?: Files; title?: string }
   | { a: "load"; state: State }
   | { a: "user"; text: string; image?: string }
   | { a: "think" }
+  | { a: "wait"; s: number }
   | { a: "text"; d: string }
   | { a: "tool"; id: string; name: string }
   | { a: "args"; id: string; d: string }
@@ -38,13 +39,15 @@ export function reduce(s: State, x: Action): State {
     case "reset": return { ...blank, files: x.files ?? {}, items: x.title ? [{ kind: "opened", title: x.title }] : [] };
     case "load": return x.state;
     case "user": return { ...s, running: true, thinking: true, items: [...s.items, { kind: "user", text: x.text, image: x.image }] };
-    case "think": return { ...s, thinking: true };
+    case "think": return { ...s, thinking: true, wait: undefined };
+    case "wait": return { ...s, thinking: true, wait: x.s };
     case "text": {
       const last = s.items.at(-1);
       const items = last?.kind === "text" ? [...s.items.slice(0, -1), { ...last, text: last.text + x.d }] : x.d.trim() ? [...s.items, { kind: "text" as const, text: x.d.trimStart() }] : s.items;
-      return { ...s, thinking: false, items };
+      return { ...s, thinking: false, wait: undefined, items };
     }
-    case "tool": return { ...s, thinking: false, items: [...s.items, { kind: "tool", id: x.id, name: x.name, state: "run", target: "", args: "" }] };
+    /* 도구를 쓰기 직전의 혼잣말은 지우고 마지막 답만 남깁니다. */
+    case "tool": return { ...s, thinking: false, wait: undefined, items: [...(s.items.at(-1)?.kind === "text" && s.running ? s.items.slice(0, -1) : s.items), { kind: "tool", id: x.id, name: x.name, state: "run", target: "", args: "" }] };
     case "args": return { ...s, items: patch(x.id, (t) => ({ args: t.args + x.d })) };
     case "target": return { ...s, items: patch(x.id, () => ({ target: x.target })) };
     case "result": return { ...s, thinking: true, files: x.write ? { ...s.files, [x.write.path]: x.write.content } : s.files, items: patch(x.id, () => ({ state: x.failed ? "fail" : "ok", issues: x.issues, args: "" })) };
@@ -53,7 +56,7 @@ export function reduce(s: State, x: Action): State {
       const items: Item[] = s.items.map((i) => (i.kind === "tool" && i.state === "run" ? { ...i, state: "fail", args: "" } : i));
       if (x.error) items.push({ kind: "error", code: x.error });
       if (x.stopped) items.push({ kind: "stopped" });
-      return { ...s, running: false, thinking: false, items };
+      return { ...s, running: false, thinking: false, wait: undefined, items };
     }
   }
 }
@@ -149,6 +152,7 @@ export function useAgent(lang: Lang, onLeft: (n: number) => void) {
           }
           flush();
           if (e.t === "think") act({ a: "think" });
+          if (e.t === "wait") act({ a: "wait", s: e.s });
           if (e.t === "text") act({ a: "text", d: e.d });
           if (e.t === "tool") act({ a: "tool", id: e.id, name: e.name });
           if (e.t === "call") { calls.push(e); act({ a: "target", id: e.id, target: describe(e.name, e.input) }); }
@@ -176,6 +180,16 @@ export function useAgent(lang: Lang, onLeft: (n: number) => void) {
           if (ctrl.signal.aborted) return bail();
           act({ a: "result", id: c.id, failed: r.failed, issues: r.issues, write: r.write });
           results.push({ id: c.id, name: c.name, output: r.output, failed: r.failed });
+        }
+        /* 파일을 바꿨다면 묻지 않아도 미리보기를 검사해 함께 돌려줍니다. 모델을 한 번 덜 부릅니다. */
+        const wrote = results.findLast((r) => !r.failed && (r.name === "write_file" || r.name === "edit_file"));
+        if (wrote && files.current[ENTRY] && !calls.some((c) => c.name === "check_preview")) {
+          const id = `check-${wrote.id}`;
+          act({ a: "tool", id, name: "check_preview" });
+          const r = await runTool("check_preview", {}, files.current);
+          if (ctrl.signal.aborted) return bail();
+          act({ a: "result", id, failed: r.failed, issues: r.issues });
+          wrote.output += `\n\nPreview check:\n${r.output}`;
         }
         turn = { results };
       }

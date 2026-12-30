@@ -65,7 +65,7 @@ export function Chat({ state }: { state: State }) {
         const stopped = g.kind === "stopped";
         return <p key={n} role={stopped ? "status" : "alert"} className={cx("flex gap-2 rounded-panel px-4 py-3 text-label", stopped ? "bg-sunken text-ink-soft" : "bg-warn-soft text-warn")}><Icon name={stopped ? "info" : "warning"} size={16} className="mt-0.5" />{t(g.kind === "stopped" ? "stopped" : `e_${g.code}`)}</p>;
       })}
-      {state.running && state.thinking && <p className="caret text-label text-ink-faint">{t("thinking")} </p>}
+      {state.running && state.thinking && <p className="caret text-label text-ink-faint">{state.wait ? t("busyWait", { n: state.wait }) : t("thinking")} </p>}
       <div ref={end} />
     </div>
   );

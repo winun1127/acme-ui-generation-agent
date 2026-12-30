@@ -1,7 +1,7 @@
 import { streamText, type ModelMessage } from "ai";
 import { z } from "zod";
 import { admit, admitTurn, configured, sign, verify } from "~/lib/agent/guard";
-import { hasModel, keepReasoning, model, reasoning } from "~/lib/agent/model";
+import { hasModel, keepReasoning, model, models, reasoning } from "~/lib/agent/model";
 import { systemPrompt } from "~/lib/agent/prompt";
 import { limits, type AgentEvent, type ErrorCode } from "~/lib/agent/protocol";
 import { tools } from "~/lib/agent/tools";
@@ -21,6 +21,17 @@ const Body = z.object({
 });
 
 const fail = (code: ErrorCode, status: number) => Response.json({ t: "error", code } satisfies AgentEvent, { status });
+
+/** 한도에 걸린 오류라면 몇 초 뒤에 다시 부를 수 있는지 돌려줍니다. */
+function retryAfter(e: unknown) {
+  const { statusCode, message = "" } = e as { statusCode?: number; message?: string };
+  if (statusCode !== 429 && !/rate limit/i.test(message)) return null;
+  return Math.min(65, Number(message.match(/retry after (\d+)s/i)?.[1] ?? 20) + 1);
+}
+const pause = (s: number, signal: AbortSignal) => new Promise<void>((done) => {
+  const timer = setTimeout(done, s * 1000);
+  signal.addEventListener("abort", () => { clearTimeout(timer); done(); }, { once: true });
+});
 
 export async function POST(req: Request) {
   if (!hasModel || !configured()) return fail("off", 503);
@@ -80,33 +91,54 @@ export async function POST(req: Request) {
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (e: AgentEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
-      try {
+      let used = models[0];
+      /* 아무것도 보내기 전에 막혔을 때만 다시 부릅니다. 모델마다 한 번씩, 많아야 세 바퀴 돕니다. */
+      const run = async (id: string) => {
+        used = id;
+        let started = false;
         const result = streamText({
-          model: model(), instructions: systemPrompt, messages, tools, reasoning,
-          maxOutputTokens: limits.outputTokens, maxRetries: 1, abortSignal: req.signal,
+          model: model(id), instructions: systemPrompt, messages, tools, reasoning,
+          maxOutputTokens: limits.outputTokens, maxRetries: 0, abortSignal: req.signal,
           onError: () => {},
         });
         let thinking = false;
         for await (const part of result.stream) {
+          if (part.type === "error") throw Object.assign(new Error((part.error as Error)?.message ?? "unknown"), { statusCode: (part.error as { statusCode?: number })?.statusCode, started });
+          if (/^(reasoning|text|tool)-/.test(part.type)) started = true;
           if (part.type === "reasoning-delta") { if (!thinking) send({ t: "think" }); thinking = true; }
           else if (part.type === "text-delta") send({ t: "text", d: part.text });
           else if (part.type === "tool-input-start") send({ t: "tool", id: part.id, name: part.toolName });
           else if (part.type === "tool-input-delta") send({ t: "args", id: part.id, d: part.delta });
           else if (part.type === "tool-call") send({ t: "call", id: part.toolCallId, name: part.toolName, input: part.input });
-          else if (part.type === "error") throw part.error;
         }
         const [reply, finish, usage] = await Promise.all([result.responseMessages, result.finishReason, result.usage]);
         const clean = reply
           .filter((m) => m.role === "assistant")
           .map((m) => (keepReasoning || typeof m.content === "string" ? m : { ...m, content: m.content.filter((p) => p.type !== "reasoning") }));
         const append = JSON.parse(JSON.stringify([...added, ...clean])) as ModelMessage[];
-        console.log(JSON.stringify({ at: "agent", step, finish, input: usage.inputTokens, output: usage.outputTokens }));
+        console.log(JSON.stringify({ at: "agent", step, finish, model: id, input: usage.inputTokens, output: usage.outputTokens }));
         send({ t: "end", append, token: sign([...history, ...append], step), finish, left, tokens: { input: usage.inputTokens ?? 0, output: usage.outputTokens ?? 0 } });
+      };
+      try {
+        for (let round = 0; ; round++) {
+          let wait = Infinity;
+          for (const id of models) {
+            try { await run(id); wait = 0; break; } catch (e) {
+              const s = (e as { started?: boolean }).started ? null : retryAfter(e);
+              if (s === null || req.signal.aborted) throw e;
+              wait = Math.min(wait, s);
+            }
+          }
+          if (!wait) break;
+          if (round === 2) throw Object.assign(new Error("rate limited"), { statusCode: 429 });
+          send({ t: "wait", s: wait });
+          await pause(wait, req.signal);
+        }
       } catch (e) {
         if (!req.signal.aborted) {
           const status = (e as { statusCode?: number }).statusCode;
-          console.error(JSON.stringify({ at: "agent", step, status, message: e instanceof Error ? e.message.slice(0, 300) : "unknown" }));
-          send({ t: "error", code: status === 402 || status === 429 ? "budget" : "model" });
+          console.error(JSON.stringify({ at: "agent", step, model: used, status, message: e instanceof Error ? e.message.slice(0, 300) : "unknown" }));
+          send({ t: "error", code: status === 402 ? "budget" : retryAfter(e) ? "busy" : "model" });
         }
       }
       try { controller.close(); } catch { /* 방문자가 먼저 연결을 끊은 경우 */ }

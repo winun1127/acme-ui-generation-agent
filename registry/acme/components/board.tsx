@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon } from "./icon";
 
 export type BoardLane = { id: string; title: string; cards: { id: string; content: ReactNode }[] };
@@ -16,12 +16,12 @@ export function Board({ label, lanes, onMove }: { label: string; lanes: BoardLan
               {c.content}
               {onMove && lanes[i + 1] && (
                 <button type="button" onClick={() => onMove(c.id, lanes[i + 1].id)} className="mt-2 inline-flex min-h-6 items-center gap-1 text-caption font-semibold text-ink-soft hover:text-ink">
-                  {lanes[i + 1].title}(으)로 옮기기 <Icon name="arrow-right" size={12} />
+                  {say(`${lanes[i + 1].title}(으)로 옮기기`, `Move to ${lanes[i + 1].title}`)} <Icon name="arrow-right" size={12} />
                 </button>
               )}
             </article>
           ))}
-          {!l.cards.length && <p className="py-6 text-center text-caption text-ink-faint">비어 있음</p>}
+          {!l.cards.length && <p className="py-6 text-center text-caption text-ink-faint">{say("비어 있음", "Empty")}</p>}
         </section>
       ))}
     </div>
@@ -38,7 +38,7 @@ export function SlotGrid({ label, slots, columns = 8, activeId, onSelect }: { la
         {slots.map((s) => {
           const pct = Math.round(Math.max(0, Math.min(1, s.fill)) * 100);
           return (
-            <button key={s.id} type="button" disabled={!onSelect} title={s.note} aria-label={`${s.label}, ${pct}% 참${s.note ? `, ${s.note}` : ""}`} aria-pressed={onSelect ? s.id === activeId : undefined} onClick={() => onSelect?.(s.id)}
+            <button key={s.id} type="button" disabled={!onSelect} title={s.note} aria-label={`${s.label}, ${pct}% ${say("참", "full")}${s.note ? `, ${s.note}` : ""}`} aria-pressed={onSelect ? s.id === activeId : undefined} onClick={() => onSelect?.(s.id)}
               className={cx("relative h-12 min-w-0 overflow-hidden rounded-edge border text-caption font-semibold", s.id === activeId ? "border-ink ring-2 ring-brand" : "border-line", pct >= 60 ? "text-surface" : "text-ink")}
               style={{ background: `color-mix(in oklab, var(--av-ink) ${pct >= 60 ? 55 + (pct - 60) : pct * 0.45}%, var(--av-surface))` }}>
               <span className="block truncate px-1">{s.label}</span>
@@ -47,7 +47,7 @@ export function SlotGrid({ label, slots, columns = 8, activeId, onSelect }: { la
           );
         })}
       </div>
-      <p className="mt-2 flex items-center gap-2 text-caption text-ink-faint">비어 있음<span aria-hidden className="h-2 w-24 rounded-edge" style={{ background: "linear-gradient(90deg, var(--av-surface), var(--av-ink))" }} />가득 참</p>
+      <p className="mt-2 flex items-center gap-2 text-caption text-ink-faint">{say("비어 있음", "Empty")}<span aria-hidden className="h-2 w-24 rounded-edge" style={{ background: "linear-gradient(90deg, var(--av-surface), var(--av-ink))" }} />가득 참</p>
     </div>
   );
 }

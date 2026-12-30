@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon, type IconName } from "./icon";
 import type { Status } from "./tag";
 
@@ -37,7 +37,7 @@ export function Empty({ icon = "box", title, children, action }: { icon?: IconNa
 
 export function Skeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div role="status" aria-label="불러오는 중" className="flex flex-col gap-3">
+    <div role="status" aria-label={say("불러오는 중", "Loading")} className="flex flex-col gap-3">
       {Array.from({ length: lines }, (_, i) => (
         <span key={i} className="h-4 animate-[av-pulse_1.6s_ease-in-out_infinite] rounded-edge bg-sunken" style={{ width: `${100 - ((i * 17) % 40)}%` }} />
       ))}

@@ -1,3 +1,4 @@
+import { say } from "@/lib/cx";
 import { useEffect, useRef, useState } from "react";
 
 export type Series = { name: string; values: number[] };
@@ -36,7 +37,7 @@ function Table({ label, labels, series, unit }: { label: string; labels: string[
   return (
     <table className="sr-only">
       <caption>{label}</caption>
-      <thead><tr><th scope="col">구분</th>{series.map((s) => <th key={s.name} scope="col">{s.name}</th>)}</tr></thead>
+      <thead><tr><th scope="col">{say("구분", "Item")}</th>{series.map((s) => <th key={s.name} scope="col">{s.name}</th>)}</tr></thead>
       <tbody>{labels.map((l, i) => <tr key={i}><th scope="row">{l}</th>{series.map((s) => <td key={s.name}>{fmt(s.values[i] ?? 0)}{unit}</td>)}</tr>)}</tbody>
     </table>
   );

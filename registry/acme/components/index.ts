@@ -15,3 +15,4 @@ export * from "./charts";
 export * from "./flow-map";
 export * from "./board";
 export * from "./person";
+export * from "./pick-list";

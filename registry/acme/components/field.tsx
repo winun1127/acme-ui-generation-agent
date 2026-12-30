@@ -1,5 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon, type IconName } from "./icon";
 
 const box = "w-full rounded-edge border border-line-strong bg-surface text-body text-ink placeholder:text-ink-faint aria-invalid:border-stop disabled:bg-sunken disabled:opacity-60";
@@ -11,7 +11,7 @@ function Shell({ id, label, hint, error, hideLabel, required, className, childre
     <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
       <label htmlFor={id} className={hideLabel ? "sr-only" : "text-label font-semibold text-ink"}>
         {label}
-        {required && <span className="ml-1 font-normal text-ink-faint">(필수)</span>}
+        {required && <span className="ml-1 font-normal text-ink-faint">{say("(필수)", "(required)")}</span>}
       </label>
       {children}
       {(error || hint) && (

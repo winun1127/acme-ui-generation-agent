@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon } from "./icon";
 import type { Status } from "./tag";
 
@@ -7,7 +7,7 @@ const dot: Record<Status, string> = { ok: "bg-ok", warn: "bg-warn", stop: "bg-st
 
 export type TimelineItem = { time: string; title: string; body?: ReactNode; status?: Status };
 
-export function Timeline({ items, label = "이력" }: { items: TimelineItem[]; label?: string }) {
+export function Timeline({ items, label = say("이력", "History") }: { items: TimelineItem[]; label?: string }) {
   return (
     <ol aria-label={label} className="flex flex-col">
       {items.map((it, i) => (
@@ -28,14 +28,14 @@ export function Timeline({ items, label = "이력" }: { items: TimelineItem[]; l
 }
 
 /** 순서가 정해진 단계. current는 0부터 셉니다. */
-export function Steps({ steps, current, label = "진행 단계" }: { steps: string[]; current: number; label?: string }) {
+export function Steps({ steps, current, label = say("진행 단계", "Progress") }: { steps: string[]; current: number; label?: string }) {
   return (
     <ol aria-label={label} className="flex gap-1">
       {steps.map((s, i) => (
         <li key={s} aria-current={i === current ? "step" : undefined} className="min-w-0 flex-1">
           <span className={cx("mb-2 block h-1.5 rounded-edge", i < current ? "bg-ink" : i === current ? "bg-brand" : "bg-sunken")} />
           <span className={cx("flex items-center gap-1 text-label", i === current ? "font-bold" : i < current ? "text-ink-soft" : "text-ink-faint")}>
-            {i < current && <Icon name="check" size={14} label="완료" />}
+            {i < current && <Icon name="check" size={14} label={say("완료", "Done")} />}
             {s}
           </span>
         </li>

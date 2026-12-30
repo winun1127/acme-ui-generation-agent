@@ -1,4 +1,4 @@
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import type { Status } from "./tag";
 
 export type FlowNode = { id: string; title: string; note?: string; status?: Status; /** 왼쪽부터 0 */ col: number; /** 위부터 0. 0.5처럼 사이에 둘 수도 있습니다. */ row: number };
@@ -6,7 +6,7 @@ export type FlowEdge = { from: string; to: string; blocked?: boolean };
 
 const H = 68, GY = 28;
 const strip: Record<Status, string> = { ok: "bg-ok", warn: "bg-warn", stop: "bg-stop", info: "bg-info", idle: "bg-line-strong" };
-const word: Record<Status, string> = { ok: "정상", warn: "주의", stop: "멈춤", info: "진행", idle: "대기" };
+const word = (s: Status) => ({ ok: say("정상", "OK"), warn: say("주의", "Caution"), stop: say("멈춤", "Stopped"), info: say("진행", "Running"), idle: say("대기", "Idle") })[s];
 
 /** 공정이나 업무가 갈라지고 합쳐지는 흐름. 막힌 구간은 점선으로 그립니다. */
 export function FlowMap({ label, nodes, edges, activeId, onSelect }: { label: string; nodes: FlowNode[]; edges: FlowEdge[]; activeId?: string; onSelect?: (id: string) => void }) {
@@ -45,7 +45,7 @@ export function FlowMap({ label, nodes, edges, activeId, onSelect }: { label: st
               <span aria-hidden className={cx("w-1.5 shrink-0", strip[s])} />
               <span className="flex min-w-0 flex-col justify-center px-3">
                 <b className="truncate text-label">{n.title}</b>
-                <span className="truncate text-caption text-ink-soft">{word[s]}{n.note && `, ${n.note}`}</span>
+                <span className="truncate text-caption text-ink-soft">{word(s)}{n.note && `, ${n.note}`}</span>
               </span>
             </button>
           );

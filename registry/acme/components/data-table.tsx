@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon } from "./icon";
 import { Checkbox } from "./toggle";
 import { Empty } from "./feedback";
@@ -27,7 +27,7 @@ export type DataTableProps<T> = {
   dense?: boolean;
 };
 
-export function DataTable<T>({ caption, columns, rows, rowKey, onRowClick, activeKey, selected, onSelect, empty = "조건에 맞는 항목이 없습니다", dense }: DataTableProps<T>) {
+export function DataTable<T>({ caption, columns, rows, rowKey, onRowClick, activeKey, selected, onSelect, empty = say("조건에 맞는 항목이 없습니다", "Nothing matches"), dense }: DataTableProps<T>) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -49,7 +49,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, onRowClick, activ
           <tr className="border-y border-line bg-sunken text-ink-soft">
             {selected && onSelect && (
               <th scope="col" className={cx(cell, "w-10")}>
-                <Checkbox label="모두 선택" hideLabel checked={all} onChange={() => onSelect(all ? [] : keys)} />
+                <Checkbox label={say("모두 선택", "Select all")} hideLabel checked={all} onChange={() => onSelect(all ? [] : keys)} />
               </th>
             )}
             {columns.map((c) => {
@@ -75,7 +75,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, onRowClick, activ
                 className={cx("border-b border-line last:border-b-0", onRowClick && "cursor-pointer hover:bg-canvas", key === activeKey && "bg-brand-soft")}>
                 {selected && onSelect && (
                   <td className={cell} onClick={(e) => e.stopPropagation()}>
-                    <Checkbox label={`${key} 선택`} hideLabel checked={selected.includes(key)} onChange={() => onSelect(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key])} />
+                    <Checkbox label={say(`${key} 선택`, `Select ${key}`)} hideLabel checked={selected.includes(key)} onChange={() => onSelect(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key])} />
                   </td>
                 )}
                 {columns.map((c, i) => {
@@ -102,12 +102,12 @@ export function Pager({ page, pages, onChange }: { page: number; pages: number; 
   const list = Array.from({ length: Math.min(5, pages) }, (_, i) => from + i);
   const btn = "inline-grid size-9 place-items-center rounded-edge text-label font-semibold tabular-nums disabled:opacity-35";
   return (
-    <nav aria-label="쪽 이동" className="flex items-center justify-center gap-1">
-      <button type="button" aria-label="이전 쪽" className={cx(btn, "hover:bg-sunken")} disabled={page <= 1} onClick={() => onChange(page - 1)}><Icon name="chevron-left" size={16} /></button>
+    <nav aria-label={say("쪽 이동", "Pages")} className="flex items-center justify-center gap-1">
+      <button type="button" aria-label={say("이전 쪽", "Previous page")} className={cx(btn, "hover:bg-sunken")} disabled={page <= 1} onClick={() => onChange(page - 1)}><Icon name="chevron-left" size={16} /></button>
       {list.map((n) => (
         <button key={n} type="button" aria-current={n === page ? "page" : undefined} className={cx(btn, n === page ? "bg-ink text-surface" : "hover:bg-sunken")} onClick={() => onChange(n)}>{n}</button>
       ))}
-      <button type="button" aria-label="다음 쪽" className={cx(btn, "hover:bg-sunken")} disabled={page >= pages} onClick={() => onChange(page + 1)}><Icon name="chevron-right" size={16} /></button>
+      <button type="button" aria-label={say("다음 쪽", "Next page")} className={cx(btn, "hover:bg-sunken")} disabled={page >= pages} onClick={() => onChange(page + 1)}><Icon name="chevron-right" size={16} /></button>
     </nav>
   );
 }

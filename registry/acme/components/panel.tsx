@@ -29,12 +29,13 @@ export function Grid({ columns = 2, children, className }: { columns?: 1 | 2 | 3
   return <div className={cx("grid gap-4", cols[columns], className)}>{children}</div>;
 }
 
-/** 넓은 본문 2와 좁은 보조 1의 비율. */
-export function Split({ main, side }: { main: ReactNode; side: ReactNode }) {
+/** 넓은 본문 2와 좁은 보조 1의 비율. 고르는 목록이 보조라면 sideFirst로 왼쪽에 둡니다. */
+export function Split({ main, side, sideFirst }: { main: ReactNode; side: ReactNode; sideFirst?: boolean }) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-3">
+      {sideFirst && <div className="flex min-w-0 flex-col gap-4">{side}</div>}
       <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">{main}</div>
-      <div className="flex min-w-0 flex-col gap-4">{side}</div>
+      {!sideFirst && <div className="flex min-w-0 flex-col gap-4">{side}</div>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon } from "./icon";
 import { Sparkline } from "./sparkline";
 
@@ -21,7 +21,7 @@ export function Stat({ label, value, unit, change, note, trend }: StatProps) {
           {typeof value === "number" ? value.toLocaleString("ko-KR") : value}
           {unit && <span className="ml-1 text-body font-semibold text-ink-faint">{unit}</span>}
         </p>
-        {trend && <Sparkline values={trend} label={`${label} 추이`} width={72} height={28} />}
+        {trend && <Sparkline values={trend} label={say(`${label} 추이`, `${label} trend`)} width={72} height={28} />}
       </div>
       {(change || note) && (
         <p className="flex flex-wrap items-center gap-x-2 text-label text-ink-faint">

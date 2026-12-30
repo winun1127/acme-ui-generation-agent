@@ -77,8 +77,9 @@ function overflow(): string[] {
 
 const settle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function render(msg: { id: number; files: Files; theme: string }) {
+async function render(msg: { id: number; files: Files; theme: string; lang: string }) {
   document.documentElement.dataset.theme = msg.theme;
+  document.documentElement.lang = msg.lang;
   errors = [];
   root?.unmount();
   root = createRoot(document.getElementById("root")!, { onUncaughtError: (e) => errors.push(text(e)) });

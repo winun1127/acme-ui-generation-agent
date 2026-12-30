@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { IconButton } from "./button";
 
 export type OverlayProps = { open: boolean; onClose: () => void; title: string; note?: string; actions?: ReactNode; children?: ReactNode };
@@ -25,7 +25,7 @@ function Base({ open, onClose, title, note, actions, children, kind }: OverlayPr
             <h2 id={id} className="text-title font-bold">{title}</h2>
             {note && <p className="text-label text-ink-faint">{note}</p>}
           </div>
-          <IconButton icon="close" label="닫기" onClick={onClose} />
+          <IconButton icon="close" label={say("닫기", "Close")} onClick={onClose} />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {actions && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{actions}</footer>}

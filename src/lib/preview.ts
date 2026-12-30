@@ -1,5 +1,8 @@
 import { full, type Files } from "./project";
 
+/** 부품 속 문구의 언어를 만든 화면에 맞춥니다. */
+const langOf = (own: Files) => (/[가-힣]/.test(Object.values(own).join("")) ? "ko" : "en");
+
 export type RenderResult = { width: number; errors: string[]; overflow: string[] };
 
 /** 미리보기 iframe 하나를 다룹니다. 출처가 없는 문서라 postMessage로만 대화합니다. */
@@ -22,7 +25,7 @@ export function connect(frame: HTMLIFrameElement, onCrash?: (message: string) =>
         const id = ++seq;
         const timer = setTimeout(() => { waiting.delete(id); resolve({ width: 0, errors: ["The preview did not respond within 10 seconds. Look for an infinite loop."], overflow: [] }); }, 10_000);
         waiting.set(id, (r) => { clearTimeout(timer); resolve(r); });
-        const go = () => post({ type: "render", id, files: full(own), theme });
+        const go = () => post({ type: "render", id, files: full(own), theme, lang: langOf(own) });
         if (ready) go(); else queued = go;
       });
     },

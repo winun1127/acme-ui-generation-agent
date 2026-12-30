@@ -1,5 +1,5 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { cx } from "@/lib/cx";
+import { cx, say } from "@/lib/cx";
 import { Icon, type IconName } from "./icon";
 import { IconButton } from "./button";
 import { Count } from "./tag";
@@ -26,7 +26,7 @@ export function AppShell({ product, nav, current, onNavigate, tools, children }:
           <span className="grid size-8 shrink-0 place-items-center rounded-edge bg-brand text-on-brand"><Icon name="anvil" /></span>
           {wide && <span className="truncate text-body font-bold">{product}</span>}
         </div>
-        <nav aria-label="주 메뉴" className="flex justify-around gap-1 p-1.5 md:flex-1 md:flex-col md:justify-start md:p-2">
+        <nav aria-label={say("주 메뉴", "Main menu")} className="flex justify-around gap-1 p-1.5 md:flex-1 md:flex-col md:justify-start md:p-2">
           {nav.map((n) => {
             const on = n.id === current;
             return (
@@ -34,14 +34,14 @@ export function AppShell({ product, nav, current, onNavigate, tools, children }:
                 className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 rounded-edge px-2 py-1.5 text-caption font-semibold transition-colors md:h-10 md:flex-none md:flex-row md:gap-3 md:px-3.5 md:text-label", on ? "bg-rail-raised text-brand" : "hover:bg-rail-raised")}>
                 <Icon name={n.icon} />
                 <span className={cx("max-w-full truncate", !wide && "md:sr-only")}>{n.label}</span>
-                {n.count !== undefined && wide && !on && <span className="hidden md:ml-auto md:block"><Count value={n.count} label="건" /></span>}
+                {n.count !== undefined && wide && !on && <span className="hidden md:ml-auto md:block"><Count value={n.count} label={say("건", "items")} /></span>}
               </button>
             );
           })}
         </nav>
         <button type="button" onClick={() => setWide(!wide)} className="hidden h-12 items-center gap-3 px-5.5 text-label hover:bg-rail-raised md:flex" aria-expanded={wide}>
           <Icon name={wide ? "chevron-left" : "chevron-right"} size={16} />
-          <span className={wide ? undefined : "sr-only"}>메뉴 접기</span>
+          <span className={wide ? undefined : "sr-only"}>{say("메뉴 접기", "Collapse menu")}</span>
         </button>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
@@ -57,7 +57,7 @@ export function PageHeader({ title, note, trail, actions }: { title: string; not
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-1">
       <div className="min-w-0">
         {trail && (
-          <nav aria-label="현재 위치" className="mb-1 flex flex-wrap items-center gap-1 text-label text-ink-faint">
+          <nav aria-label={say("현재 위치", "Breadcrumb")} className="mb-1 flex flex-wrap items-center gap-1 text-label text-ink-faint">
             {trail.map((t, i) => <span key={t} className="inline-flex items-center gap-1">{i > 0 && <Icon name="chevron-right" size={12} />}{t}</span>)}
           </nav>
         )}
@@ -103,7 +103,7 @@ export function MobileShell({ title, note, onBack, tools, action, children }: { 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-canvas text-ink">
       <header className="sticky top-0 z-10 flex min-h-16 items-center gap-2 bg-rail px-4 text-on-rail">
-        {onBack && <IconButton icon="arrow-left" label="뒤로" onClick={onBack} className="-ml-2 text-on-rail hover:bg-rail-raised" />}
+        {onBack && <IconButton icon="arrow-left" label={say("뒤로", "Back")} onClick={onBack} className="-ml-2 text-on-rail hover:bg-rail-raised" />}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-title font-bold">{title}</h1>
           {note && <p className="truncate text-caption">{note}</p>}

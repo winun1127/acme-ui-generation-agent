@@ -43,7 +43,7 @@ ${list}
 - For pop-ups use Dialog or Drawer. alert, confirm and prompt do not work: show a Notice instead.
 - Text size follows role: text-figure belongs to Stat only, text-heading to page titles, text-body to table cells and content, text-label and text-caption to supporting notes. In a table, keep numbers at body size and mark a problem with text-stop or a Tag, not with size.
 - Keep tables to the seven or so columns people need. Do not show two identifiers for the same thing.
-- Make sample data realistic: most rows are normal and a few need attention, so filters and statuses have something to show. Sort what needs attention first.
+- Make sample data realistic: eight to twelve varied rows, about a third of which need attention for different reasons. Check that the numbers really produce those statuses. The first view must look complete: no filter that hides most rows, no chart with a single bar. Sort what needs attention first.
 - Panels lie flat. shadow-lift is only for things that float above the page. Do not put a Panel inside a Panel.
 - If the screen is for a phone, use MobileShell and make the main controls easy to tap. When something is chosen, show what it leads to: totals, a confirmation, a next step.
 - Work at phone width too. Grid, Split, AppShell and DataTable already adapt.

@@ -18,7 +18,7 @@ const dict = {
   left: { ko: "오늘 {n}번 더 쓸 수 있습니다", en: "{n} runs left today" },
   privacy: { ko: "입력한 내용은 AI 모델 제공사로 전송됩니다. 개인정보는 적지 마세요.", en: "Your input is sent to the AI model provider. Do not include personal data." },
   runs: { ko: "Agent가 만드는 과정 보기", en: "Watch the agent work" },
-  runsNote: { ko: "실제 실행을 저장해 둔 기록입니다. 사용 횟수가 줄지 않습니다.", en: "Saved recordings of real runs. They do not use up your runs." },
+  runsNote: { ko: "실제 실행을 저장해 둔 기록이며, 기다린 시간은 줄였습니다. 사용 횟수가 줄지 않습니다.", en: "Saved recordings of real runs, with the waiting shortened. They do not use up your runs." },
   templates: { ko: "만들어 둔 화면에서 시작하기", en: "Start from a ready-made screen" },
   templatesNote: { ko: "열어서 눌러 보고, 원하는 대로 고쳐 달라고 해 보세요.", en: "Open one, click around, then ask for changes." },
   about: { ko: "acme와 화면 속 데이터는 모두 가상입니다.", en: "acme and all data shown are fictional." },

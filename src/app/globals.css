@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@import "../../registry/acme/tokens.css";
+@source "../../registry";
+@source "../ui";
+
+.tok-key { color: var(--av-series-3); }
+.tok-str { color: var(--av-ok); }
+.tok-tag { color: var(--av-info); }
+.tok-com { color: var(--av-ink-faint); }
+.tok-num { color: var(--av-warn); }
+[data-theme="dark"] .tok-key { color: #b39bea; }
+.caret::after { content: ""; display: inline-block; width: 0.5em; height: 1.1em; vertical-align: -0.2em; background: var(--av-brand-press); animation: av-pulse 1s steps(2) infinite; }

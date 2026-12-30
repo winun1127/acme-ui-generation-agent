@@ -1,0 +1,159 @@
+/* Anvil: acme 디자인 시스템 토큰.
+   Tailwind 기본 색, 글자 크기, 모서리를 모두 지우고 아래 이름만 남깁니다.
+   그래서 bg-blue-500 같은 클래스는 아예 만들어지지 않습니다. */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+
+  --font-sans: "Wanted Sans Variable", "Wanted Sans", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.125rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.5rem;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 2rem;
+  --text-figure: 2rem;
+  --text-figure--line-height: 2.25rem;
+
+  --radius-edge: 3px;
+  --radius-panel: 6px;
+  --radius-pill: 999px;
+
+  --shadow-lift: 0 1px 0 var(--av-line), 0 12px 32px -12px rgb(10 20 16 / 0.35);
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-canvas: var(--av-canvas);
+  --color-surface: var(--av-surface);
+  --color-sunken: var(--av-sunken);
+  --color-ink: var(--av-ink);
+  --color-ink-soft: var(--av-ink-soft);
+  --color-ink-faint: var(--av-ink-faint);
+  --color-line: var(--av-line);
+  --color-line-strong: var(--av-line-strong);
+  --color-brand: var(--av-brand);
+  --color-brand-press: var(--av-brand-press);
+  --color-brand-soft: var(--av-brand-soft);
+  --color-on-brand: var(--av-on-brand);
+  --color-rail: var(--av-rail);
+  --color-rail-raised: var(--av-rail-raised);
+  --color-on-rail: var(--av-on-rail);
+  --color-focus: var(--av-focus);
+  --color-scrim: var(--av-scrim);
+  --color-ok: var(--av-ok);
+  --color-ok-soft: var(--av-ok-soft);
+  --color-warn: var(--av-warn);
+  --color-warn-soft: var(--av-warn-soft);
+  --color-stop: var(--av-stop);
+  --color-stop-soft: var(--av-stop-soft);
+  --color-info: var(--av-info);
+  --color-info-soft: var(--av-info-soft);
+  --color-series-1: var(--av-series-1);
+  --color-series-2: var(--av-series-2);
+  --color-series-3: var(--av-series-3);
+  --color-series-4: var(--av-series-4);
+  --color-series-5: var(--av-series-5);
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --av-canvas: #eef1ef;
+  --av-surface: #ffffff;
+  --av-sunken: #e5eae7;
+  --av-ink: #17201d;
+  --av-ink-soft: #46534e;
+  --av-ink-faint: #5f6c67;
+  --av-line: #d3dad7;
+  --av-line-strong: #82908b;
+  --av-brand: #ffc83d;
+  --av-brand-press: #f2b51c;
+  --av-brand-soft: #fff3cf;
+  --av-on-brand: #17201d;
+  --av-rail: #17201d;
+  --av-rail-raised: #2a3632;
+  --av-on-rail: #dce4e0;
+  --av-focus: #00758c;
+  --av-scrim: rgb(12 20 17 / 0.5);
+  --av-ok: #1b7443;
+  --av-ok-soft: #dff2e6;
+  --av-warn: #9a4d00;
+  --av-warn-soft: #fdead3;
+  --av-stop: #b92828;
+  --av-stop-soft: #fbe3e1;
+  --av-info: #00687d;
+  --av-info-soft: #dbeff3;
+  --av-series-1: #00829b;
+  --av-series-2: #e08a00;
+  --av-series-3: #6f45b5;
+  --av-series-4: #d6679a;
+  --av-series-5: #4d7d1e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --av-canvas: #111614;
+  --av-surface: #1b211f;
+  --av-sunken: #262e2b;
+  --av-ink: #edf2f0;
+  --av-ink-soft: #b9c4bf;
+  --av-ink-faint: #96a39d;
+  --av-line: #313b37;
+  --av-line-strong: #71807a;
+  --av-brand: #ffc83d;
+  --av-brand-press: #ffd76e;
+  --av-brand-soft: #3d3312;
+  --av-on-brand: #17201d;
+  --av-rail: #0a0e0c;
+  --av-rail-raised: #252d2a;
+  --av-on-rail: #dce4e0;
+  --av-focus: #5cc6da;
+  --av-scrim: rgb(0 0 0 / 0.65);
+  --av-ok: #6fd09a;
+  --av-ok-soft: #17372a;
+  --av-warn: #f5ad63;
+  --av-warn-soft: #402b14;
+  --av-stop: #ff9189;
+  --av-stop-soft: #472321;
+  --av-info: #74cfe0;
+  --av-info-soft: #143841;
+  --av-series-1: #1f9ab5;
+  --av-series-2: #cf8a10;
+  --av-series-3: #8b69d6;
+  --av-series-4: #e0709c;
+  --av-series-5: #568f2c;
+}
+
+@layer base {
+  * { border-color: var(--av-line); }
+  body {
+    background: var(--av-canvas);
+    color: var(--av-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+  button:not(:disabled), [role="tab"], select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--av-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@keyframes av-pulse { 50% { opacity: 0.45; } }
+@keyframes av-slide { from { transform: translateX(24px); opacity: 0; } }
+@keyframes av-rise { from { transform: translateY(8px); opacity: 0; } }
+@keyframes av-spin { to { transform: rotate(360deg); } }

@@ -14,4 +14,6 @@ export const hasModel = !!(direct || process.env.AI_GATEWAY_API_KEY || process.e
 /** 추론 내용은 같은 제공사가 다시 읽을 때만 돌려보냅니다. */
 export const keepReasoning = models.every((m) => m.includes("claude"));
 export const model = (id: string): LanguageModel => (direct ? createAnthropic({ apiKey: direct })(id) : id);
+/** 최신 Claude 모델은 temperature를 받지 않습니다. */
+export const temperature = (id: string) => (id.includes("claude") ? undefined : 0.3);
 export const reasoning = (process.env.AGENT_REASONING ?? "low") as "none" | "low" | "medium" | "high";

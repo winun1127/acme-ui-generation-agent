@@ -66,5 +66,7 @@ export async function runTool(name: string, input: unknown, own: Files): Promise
   const lines = [...new Set(views.flatMap((v) => v.errors))].map((e) => `ERROR ${e}`);
   for (const v of views) if (v.overflow.length) lines.push(`OVERFLOW at ${v.width}px: ${v.overflow.join(", ")} is wider than the screen.`);
   for (const f of design.findings.slice(0, 20)) lines.push(`DESIGN ${f.file}:${f.line} ${f.found} -> ${rules.find((r) => r.id === f.rule)!.fix}`);
+  /* 작은 모델은 한국어 문장에 한자 단어를 섞을 때가 있습니다. */
+  for (const [file, code] of Object.entries(own)) for (const m of /[가-힣]/.test(code) ? code.matchAll(/[\p{Script=Han}]+/gu) : []) lines.push(`TEXT ${file}:${code.slice(0, m.index).split("\n").length} "${m[0]}" is Chinese. Write it in Korean.`);
   return { output: lines.length ? lines.join("\n") : "No problems. Rendered at 1280px and 390px without errors or overflow, and all design rules pass.", issues: lines.length };
 }

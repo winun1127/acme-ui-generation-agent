@@ -51,6 +51,7 @@ const dict = {
   read: { ko: "파일 읽기", en: "Read file" },
   write: { ko: "파일 작성", en: "Wrote file" },
   edit: { ko: "파일 수정", en: "Edited file" },
+  times: { ko: "{n}회", en: "{n} times" },
   check: { ko: "미리보기 검사", en: "Checked preview" },
   clean: { ko: "문제 없음", en: "No problems" },
   issues: { ko: "{n}건 발견", en: "{n} found" },

@@ -1,7 +1,7 @@
 import { streamText, type ModelMessage } from "ai";
 import { z } from "zod";
 import { admit, admitTurn, configured, sign, verify } from "~/lib/agent/guard";
-import { hasModel, keepReasoning, model, models, reasoning } from "~/lib/agent/model";
+import { hasModel, keepReasoning, model, models, reasoning, temperature } from "~/lib/agent/model";
 import { systemPrompt } from "~/lib/agent/prompt";
 import { limits, type AgentEvent, type ErrorCode } from "~/lib/agent/protocol";
 import { tools } from "~/lib/agent/tools";
@@ -97,7 +97,7 @@ export async function POST(req: Request) {
         used = id;
         let started = false;
         const result = streamText({
-          model: model(id), instructions: systemPrompt, messages, tools, reasoning,
+          model: model(id), instructions: systemPrompt, messages, tools, reasoning, temperature: temperature(id),
           maxOutputTokens: limits.outputTokens, maxRetries: 0, abortSignal: req.signal,
           onError: () => {},
         });

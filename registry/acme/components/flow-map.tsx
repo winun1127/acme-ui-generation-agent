@@ -4,15 +4,19 @@ import type { Status } from "./tag";
 export type FlowNode = { id: string; title: string; note?: string; status?: Status; /** 왼쪽부터 0 */ col: number; /** 위부터 0. 0.5처럼 사이에 둘 수도 있습니다. */ row: number };
 export type FlowEdge = { from: string; to: string; blocked?: boolean };
 
-const W = 148, H = 68, GX = 46, GY = 28;
+const H = 68, GY = 28;
 const strip: Record<Status, string> = { ok: "bg-ok", warn: "bg-warn", stop: "bg-stop", info: "bg-info", idle: "bg-line-strong" };
 const word: Record<Status, string> = { ok: "정상", warn: "주의", stop: "멈춤", info: "진행", idle: "대기" };
 
 /** 공정이나 업무가 갈라지고 합쳐지는 흐름. 막힌 구간은 점선으로 그립니다. */
 export function FlowMap({ label, nodes, edges, activeId, onSelect }: { label: string; nodes: FlowNode[]; edges: FlowEdge[]; activeId?: string; onSelect?: (id: string) => void }) {
-  const width = (Math.max(...nodes.map((n) => n.col), 0) + 1) * (W + GX) - GX;
-  const height = (Math.max(...nodes.map((n) => n.row), 0) + 1) * (H + GY) - GY;
-  const pos = (n: FlowNode) => ({ x: n.col * (W + GX), y: n.row * (H + GY) });
+  const columns = Math.max(...nodes.map((n) => n.col), 0) + 1;
+  const top = nodes.length ? Math.min(...nodes.map((n) => n.row)) : 0;
+  /* 여섯 단계부터는 상자를 좁혀 한 화면에 들어오게 합니다. */
+  const [W, GX] = columns > 5 ? [130, 30] : [148, 46];
+  const width = columns * (W + GX) - GX;
+  const height = (Math.max(...nodes.map((n) => n.row), 0) - top + 1) * (H + GY) - GY;
+  const pos = (n: FlowNode) => ({ x: n.col * (W + GX), y: (n.row - top) * (H + GY) });
   const by = new Map(nodes.map((n) => [n.id, n]));
   return (
     <div className="overflow-x-auto p-1" role="region" aria-label={label} tabIndex={0}>

@@ -15,7 +15,9 @@ const look: Record<string, { key: Key; icon: IconName }> = {
   check_preview: { key: "check", icon: "scan" },
 };
 
-function Tool({ item, t }: { item: Extract<Item, { kind: "tool" }>; t: T }) {
+type Step = Extract<Item, { kind: "tool" }> & { times?: number };
+
+function Tool({ item, t }: { item: Step; t: T }) {
   const { key, icon } = look[item.name] ?? { key: "check", icon: "gear" };
   const target = item.target || partial(item.args, "path").replace(/^\/?src\//, "");
   const check = item.name === "check_preview" && item.state === "ok";
@@ -29,6 +31,7 @@ function Tool({ item, t }: { item: Extract<Item, { kind: "tool" }>; t: T }) {
         <span className={cx("font-semibold", item.state === "run" && "caret")}>{t(key)}{item.state === "run" && " "}</span>
         {check && <span className={cx("ml-2 font-semibold", problem ? "text-warn" : "text-ok")}>{problem ? t("issues", { n: item.issues! }) : t("clean")}</span>}
         {item.state === "fail" && <span className="ml-2 text-warn">{t("failed")}</span>}
+        {item.times && <span className="ml-2 text-ink-faint">{t("times", { n: item.times })}</span>}
         {target && <span className="block text-ink-faint">{target}</span>}
       </div>
     </li>
@@ -43,10 +46,13 @@ export function Chat({ state }: { state: State }) {
   useEffect(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight; }, [state]);
 
   /* 이어지는 도구 사용은 한 묶음으로 보여 줍니다. */
-  const groups: (Item | Extract<Item, { kind: "tool" }>[])[] = [];
+  const groups: (Exclude<Item, { kind: "tool" }> | Step[])[] = [];
   for (const i of state.items) {
     const last = groups.at(-1);
-    if (i.kind === "tool") { if (Array.isArray(last)) last.push(i); else groups.push([i]); } else groups.push(i);
+    if (i.kind === "tool") {
+      const prev = Array.isArray(last) ? last.at(-1) : undefined;
+      if (prev && i.state === "ok" && prev.state === "ok" && i.name !== "check_preview" && prev.name === i.name && prev.target === i.target) { (last as Step[]).splice(-1, 1, { ...i, times: (prev.times ?? 1) + 1 }); continue; }
+      if (Array.isArray(last)) last.push(i); else groups.push([i]); } else groups.push(i);
   }
   return (
     <div ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; }} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5" role="log" aria-label={t("chat")}>
@@ -61,7 +67,6 @@ export function Chat({ state }: { state: State }) {
         );
         if (g.kind === "text") return <p key={n} className="text-body whitespace-pre-wrap">{g.text.replace(/\*\*/g, "")}</p>;
         if (g.kind === "opened") return <p key={n} className="text-body text-ink-soft">{t("fromTemplate", { n: g.title })}</p>;
-        if (g.kind === "tool") return null;
         const stopped = g.kind === "stopped";
         return <p key={n} role={stopped ? "status" : "alert"} className={cx("flex gap-2 rounded-panel px-4 py-3 text-label", stopped ? "bg-sunken text-ink-soft" : "bg-warn-soft text-warn")}><Icon name={stopped ? "info" : "warning"} size={16} className="mt-0.5" />{t(g.kind === "stopped" ? "stopped" : `e_${g.code}`)}</p>;
       })}

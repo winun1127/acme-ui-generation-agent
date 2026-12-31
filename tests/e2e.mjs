@@ -36,7 +36,7 @@ async function generate() {
   await page.route("**/api/agent", async (r) => { seen.push(r.request().postDataJSON()); await r.fulfill({ body: turns[seen.length - 1], contentType: "application/x-ndjson" }); });
   await page.goto(base);
   await page.getByLabel("요청 내용").fill("출고 현황판을 만들어 줘");
-  await page.getByRole("button", { name: "시작하기" }).click();
+  await page.getByRole("button", { name: "보내기" }).click();
   await page.getByText("출고 현황 화면을 만들었습니다.").waitFor({ timeout: 30000 });
   const out = seen.slice(1).map((b) => b.results.map((r) => r.output));
   assert.match(out[0][0], /Types:[\s\S]*Not in Anvil: Nope/);
@@ -59,7 +59,7 @@ async function generate() {
   /* 대화 목록: 다른 화면에 갔다가 돌아오고, 이름을 바꾸고, 지웁니다. */
   const name = "출고 현황판을 만들어 줘";
   await page.getByRole("link", { name: "새 화면" }).click();
-  await page.getByRole("heading", { name: "새 화면 만들기" }).waitFor();
+  await page.getByRole("heading", { name: "어떤 화면이 필요하신가요?" }).waitFor();
   await page.getByRole("link", { name }).click();
   await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "오늘의 출고" }).waitFor();
   await page.getByRole("button", { name: `${name} 더 보기` }).click();
@@ -71,7 +71,7 @@ async function generate() {
   await page.getByRole("menuitem", { name: "삭제" }).click();
   await page.getByRole("button", { name: "삭제" }).click();
   await page.getByText("아직 대화가 없습니다").waitFor();
-  assert.equal(new URL(page.url()).pathname, "/");
+  await page.waitForURL(`${base}/`);
 }
 /* 만드는 도중 다른 대화로 옮기면, 만들던 것은 멈춘 채 저장되고 새 대화에는 섞이지 않아야 합니다. */
 async function switching() {
@@ -79,13 +79,12 @@ async function switching() {
   await page.route("**/api/agent", async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.fulfill({ body: lines({ t: "text", d: "늦은 답" }, end()) }).catch(() => {}); });
   await page.goto(base);
   await page.getByLabel("요청 내용").fill("첫 요청");
-  await page.getByRole("button", { name: "시작하기" }).click();
+  await page.getByRole("button", { name: "보내기" }).click();
   await page.getByText("생각하는 중").waitFor();
   await page.getByRole("link", { name: "디자인 시스템" }).click();
   await page.getByRole("heading", { name: "Anvil", exact: true }).waitFor();
   await page.getByRole("link", { name: "새 화면" }).click();
   await page.getByText("반품 처리").click();
-  await page.getByRole("button", { name: "시작하기" }).click();
   await page.getByText("‘반품 처리’ 화면을 열었습니다").waitFor();
   await page.waitForTimeout(3000);
   assert.equal(await page.getByText("늦은 답").count(), 0);
@@ -142,9 +141,10 @@ async function pages() {
   await page.goto(base);
   await page.waitForTimeout(600);
   await shot(page, "home");
+  /* 첫 화면은 채울 양식이 아니라 대화 입력창으로 시작합니다. */
+  assert.equal(await page.locator("main").getByRole("combobox").count() + await page.locator("main").getByRole("radio").count(), 0);
   for (const [name, text] of [["오늘 출고 현황", "오늘 출고 현황"], ["반품 처리", "반품"]]) {
     await page.getByText(name, { exact: true }).click();
-    await page.getByRole("button", { name: "시작하기" }).click();
     await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: text, exact: true }).waitFor();
     await page.getByRole("link", { name: "새 화면" }).click();
   }
@@ -178,8 +178,17 @@ async function phone() {
     await shot(page, `phone${path.replace(/\W/g, "_")}`);
   }
   await page.goto(`${base}/?lang=ko`);
+  const sent = [];
+  await page.route("**/api/agent", (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ body: lines({ t: "text", d: "네." }, end()) }); });
+  await page.locator("input[type=file]").setInputFiles("public/shots/driver.png");
+  await page.getByRole("button", { name: "화면 크기: 컴퓨터" }).click();
+  await page.getByLabel("요청 내용").fill("배송 목록");
+  await page.getByRole("button", { name: "보내기" }).click();
+  await page.getByText("네.", { exact: true }).waitFor();
+  assert.match(sent[0].user.text, /^배송 목록\n휴대폰 화면으로/);
+  assert.equal(sent[0].user.image.mediaType, "image/jpeg");
+  await page.goto(`${base}/?lang=ko`);
   await page.getByText("배송 기사용 화면").click();
-  await page.getByRole("button", { name: "시작하기" }).click();
   await page.getByRole("tab", { name: "대화" }).click();
   await page.waitForTimeout(500);
   await shot(page, "phone-chat");

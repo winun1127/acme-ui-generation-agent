@@ -1,5 +1,5 @@
-import { Workbench } from "~/ui/workbench";
+import { Home } from "~/ui/home";
 
 export default function Page() {
-  return <Workbench />;
+  return <Home />;
 }

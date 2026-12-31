@@ -23,6 +23,15 @@
       }
     ],
     "paths": {
+      "@/components/ui/*": [
+        "./src/components/ui/*"
+      ],
+      "@/components/ai-elements/*": [
+        "./src/components/ai-elements/*"
+      ],
+      "@/hooks/*": [
+        "./src/hooks/*"
+      ],
       "@/components/acme": [
         "./registry/acme/components/index.ts"
       ],

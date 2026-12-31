@@ -1,0 +1,6 @@
+Files in this folder come from Vercel AI Elements (https://github.com/vercel/ai-elements),
+Copyright 2023 Vercel, Inc., licensed under the Apache License 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).
+
+Changes: import paths; unused parts of attachments, message and prompt-input were removed;
+message renders Markdown without the code, math and mermaid plugins.

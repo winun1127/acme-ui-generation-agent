@@ -1,10 +1,11 @@
 "use client";
-import type { ModelMessage } from "ai";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { nanoid } from "nanoid";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentEvent, AgentRequest, ErrorCode } from "./agent/protocol";
 import type { Lang } from "./i18n";
 import { ENTRY, type Files } from "./project";
 import { runTool } from "./run-tool";
+import { listThreads, loadThread, removeThread, renameThread, saveThread, type Convo, type Thread } from "./threads";
 
 export type Item =
   | { kind: "user"; text: string; image?: string }
@@ -18,7 +19,6 @@ export type State = { items: Item[]; files: Files; running: boolean; thinking: b
 /** 화면은 이 동작들만으로 바뀝니다. 그래서 순서대로 저장하면 실행 기록이 되고, 다시 넣으면 재생됩니다. */
 export type Action =
   | { a: "reset"; files?: Files; title?: string }
-  | { a: "load"; state: State }
   | { a: "user"; text: string; image?: string }
   | { a: "think" }
   | { a: "wait"; s: number }
@@ -37,7 +37,6 @@ export function reduce(s: State, x: Action): State {
     s.items.map((i) => (i.kind === "tool" && i.id === id ? { ...i, ...f(i) } : i));
   switch (x.a) {
     case "reset": return { ...blank, files: x.files ?? {}, items: x.title ? [{ kind: "opened", title: x.title }] : [] };
-    case "load": return x.state;
     case "user": return { ...s, running: true, thinking: true, items: [...s.items, { kind: "user", text: x.text, image: x.image }] };
     case "think": return { ...s, thinking: true, wait: undefined };
     case "wait": return { ...s, thinking: true, wait: x.s };
@@ -78,63 +77,102 @@ const describe = (name: string, input: unknown) => {
   return Array.isArray(i.names) ? i.names.join(", ") : typeof i.path === "string" ? i.path.replace(/^\/?src\//, "") : "";
 };
 
-type Convo = { history: ModelMessage[]; token: string | null };
 export type Recording = { id: string; prompt: string; at: string; trace: [number, Action][] };
-const KEY = "acme-ui-agent:v1";
+/** 실행 기록의 주소는 /chat/run-<기록 이름>입니다. 이어서 요청하기 전에는 대화 목록에 넣지 않습니다. */
+export const runPrefix = "run-";
+const none: Convo = { history: [], token: null };
+type Picture = { mediaType: string; data: string };
 
 export function useAgent(lang: Lang, onLeft: (n: number) => void) {
-  const [state, dispatch] = useReducer(reduce, blank);
-  const [restored, setRestored] = useState(false);
-  const files = useRef<Files>({});
-  const convo = useRef<Convo>({ history: [], token: null });
-  const abort = useRef<AbortController | null>(null);
+  const [state, setState] = useState<State>(blank);
+  const [id, setId] = useState("");
+  const [phone, setPhone] = useState(false);
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const now = useRef({ state: blank, id: "", phone: false, convo: none });
+  const run = useRef<{ dead: boolean; abort: AbortController } | null>(null);
   const trace = useRef<[number, Action][]>([]);
   const player = useRef<{ skip: () => void; cancel: () => void } | null>(null);
 
   const act = useCallback((x: Action) => {
-    if (x.a === "reset") files.current = x.files ?? {};
-    if (x.a === "result" && x.write) files.current = { ...files.current, [x.write.path]: x.write.content };
     trace.current.push([Math.round(performance.now()), x]);
-    dispatch(x);
+    now.current.state = reduce(now.current.state, x);
+    setState(now.current.state);
+  }, []);
+
+  const save = useCallback(() => {
+    const { state: s, id: to, phone: narrow, convo } = now.current;
+    if (!to || to.startsWith(runPrefix) || !s.items.length) return;
+    const first = s.items.find((i) => i.kind === "opened" || i.kind === "user")!;
+    setThreads(saveThread(to, (first.kind === "opened" ? first.title : first.kind === "user" ? first.text : "").slice(0, 60), { state: s, convo, phone: narrow }));
   }, []);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { state: State; convo: Convo } | null;
-      if (saved?.state.items.length) {
-        files.current = saved.state.files;
-        convo.current = saved.convo;
-        dispatch({ a: "load", state: saved.state });
-      }
-    } catch { /* 저장된 내용이 없거나 깨졌으면 처음부터 시작합니다. */ }
-    setRestored(true);
+    setThreads(listThreads());
     (window as unknown as { __trace: unknown }).__trace = trace.current;
-    return () => { abort.current?.abort(); player.current?.cancel(); };
+    return () => { run.current?.abort.abort(); player.current?.cancel(); };
   }, []);
-  useEffect(() => {
-    if (!restored || state.running) return;
-    try { sessionStorage.setItem(KEY, JSON.stringify({ state, convo: convo.current })); } catch { sessionStorage.removeItem(KEY); }
-  }, [state, restored]);
 
-  const send = useCallback(async (text: string, image?: { mediaType: string; data: string }) => {
-    const ctrl = new AbortController();
-    abort.current = ctrl;
+  /* 다른 대화로 옮기면 진행 중이던 실행은 멈춘 상태로 저장합니다. */
+  const move = useCallback((next: string, s: State, narrow: boolean, convo: Convo = none) => {
+    player.current?.cancel();
+    if (run.current) {
+      run.current.dead = true;
+      run.current.abort.abort();
+      run.current = null;
+      now.current.state = reduce(now.current.state, { a: "finish", stopped: true });
+      now.current.convo = none;
+      save();
+    }
+    now.current = { state: s, id: next, phone: narrow, convo };
+    setId(next);
+    setPhone(narrow);
+    setState(s);
+  }, [save]);
+
+  const open = useCallback((next: Files, title?: string, narrow = false) => {
+    const fresh = nanoid(10);
+    move(fresh, reduce(blank, { a: "reset", files: next, title }), narrow);
+    save();
+    return fresh;
+  }, [move, save]);
+
+  /** 주소로 들어온 대화를 엽니다. 저장된 것이 없으면 빈 대화로 시작합니다. */
+  const enter = useCallback((want: string) => {
+    if (want === now.current.id) return;
+    const saved = loadThread(want);
+    move(want, saved?.state ?? blank, saved?.phone ?? false, saved?.convo);
+  }, [move]);
+
+  const start = useCallback(async (text: string, image?: Picture) => {
+    if (run.current) return;
+    if (now.current.id.startsWith(runPrefix)) { now.current.id = nanoid(10); setId(now.current.id); }
+    if (!now.current.state.items.length && /휴대폰|모바일|핸드폰|phone|mobile/i.test(text)) { now.current.phone = true; setPhone(true); }
+    const me = { dead: false, abort: new AbortController() };
+    run.current = me;
+    const { signal } = me.abort;
     trace.current.length = 0;
-    const before: Convo = { ...convo.current };
+    const before = now.current.convo;
     act({ a: "user", text, image: image && `data:${image.mediaType};base64,${image.data}` });
-    let turn: Pick<AgentRequest, "user" | "results"> = { user: { text, image, files: before.history.length ? [] : Object.keys(files.current) } };
-    /* 도중에 끊기면 대화는 요청 전으로 되돌리고 만들어진 파일은 남깁니다. */
+    let turn: Pick<AgentRequest, "user" | "results"> = { user: { text, image, files: before.history.length ? [] : Object.keys(now.current.state.files) } };
+    const finish = (error?: ErrorCode, stopped?: boolean) => {
+      if (me.dead) return;
+      run.current = null;
+      act({ a: "finish", error, stopped });
+      save();
+    };
+    /* 도중에 끊기면 대화는 비우고 만들어진 파일은 남깁니다. 다음 요청 때 파일 목록을 다시 알려 줍니다. */
     const bail = (error?: ErrorCode) => {
-      convo.current = { history: [], token: null };
-      act({ a: "finish", error, stopped: !error });
+      if (me.dead) return;
+      now.current.convo = none;
+      finish(error, !error);
     };
     try {
       for (;;) {
-        const res = await fetch("/api/agent", { method: "POST", headers: { "content-type": "application/json" }, signal: ctrl.signal, body: JSON.stringify({ ...convo.current, lang, ...turn } satisfies AgentRequest) });
+        const res = await fetch("/api/agent", { method: "POST", headers: { "content-type": "application/json" }, signal, body: JSON.stringify({ ...now.current.convo, lang, ...turn } satisfies AgentRequest) });
         if (!res.ok || !res.body) {
           const code = ((await res.json().catch(() => null)) as { code?: ErrorCode } | null)?.code ?? "model";
           if (code === "visitor") onLeft(0);
-          if (turn.user && (code === "visitor" || code === "budget" || code === "off")) { convo.current = before; act({ a: "finish", error: code }); return; }
+          if (turn.user && (code === "visitor" || code === "budget" || code === "off")) return finish(code);
           return bail(code);
         }
         const calls: { id: string; name: string; input: unknown }[] = [];
@@ -144,6 +182,7 @@ export function useAgent(lang: Lang, onLeft: (n: number) => void) {
         let heldAt = 0;
         const flush = () => { if (held) act({ a: "args", ...held }); held = null; };
         const on = (e: AgentEvent) => {
+          if (me.dead) return;
           if (e.t === "args") {
             if (held && held.id !== e.id) flush();
             held = { id: e.id, d: (held?.d ?? "") + e.d };
@@ -169,61 +208,65 @@ export function useAgent(lang: Lang, onLeft: (n: number) => void) {
           for (const l of lines) if (l) on(JSON.parse(l) as AgentEvent);
           if (done) break;
         }
+        if (me.dead) return;
         if (error || !end) return bail(error ?? "model");
         const { append, token, left } = end as Extract<AgentEvent, { t: "end" }>;
-        convo.current = { history: [...convo.current.history, ...append], token };
+        now.current.convo = { history: [...now.current.convo.history, ...append], token };
         if (left !== null) onLeft(left);
-        if (!calls.length) { act({ a: "finish" }); return; }
+        if (!calls.length) return finish();
         const results: NonNullable<AgentRequest["results"]> = [];
         for (const c of calls) {
-          const r = await runTool(c.name, c.input, files.current);
-          if (ctrl.signal.aborted) return bail();
+          const r = await runTool(c.name, c.input, now.current.state.files);
+          if (signal.aborted) return bail();
           act({ a: "result", id: c.id, failed: r.failed, issues: r.issues, write: r.write });
           results.push({ id: c.id, name: c.name, output: r.output, failed: r.failed });
         }
         /* 파일을 바꿨다면 묻지 않아도 미리보기를 검사해 함께 돌려줍니다. 모델을 한 번 덜 부릅니다. */
         const wrote = results.findLast((r) => !r.failed && (r.name === "write_file" || r.name === "edit_file"));
-        if (wrote && files.current[ENTRY] && !calls.some((c) => c.name === "check_preview")) {
+        if (wrote && now.current.state.files[ENTRY] && !calls.some((c) => c.name === "check_preview")) {
           const id = `check-${wrote.id}`;
           act({ a: "tool", id, name: "check_preview" });
-          const r = await runTool("check_preview", {}, files.current);
-          if (ctrl.signal.aborted) return bail();
+          const r = await runTool("check_preview", {}, now.current.state.files);
+          if (signal.aborted) return bail();
           act({ a: "result", id, failed: r.failed, issues: r.issues });
           wrote.output += `\n\nPreview check:\n${r.output}`;
         }
         turn = { results };
       }
     } catch {
-      bail(ctrl.signal.aborted ? undefined : "model");
+      bail(signal.aborted ? undefined : "model");
     }
-  }, [act, lang, onLeft]);
+  }, [act, lang, onLeft, save]);
 
-  const open = useCallback((next: Files, title?: string) => {
-    abort.current?.abort();
-    player.current?.cancel();
-    convo.current = { history: [], token: null };
-    act({ a: "reset", files: next, title });
-  }, [act]);
+  /** 요청이 들어간 대화의 id를 돌려줍니다. 실행 기록에서 이어 가면 새 대화가 됩니다. */
+  const send = useCallback((text: string, image?: Picture) => { void start(text, image); return now.current.id; }, [start]);
 
-  const play = useCallback((rec: Recording) => {
-    open({});
-    act({ a: "replay", replay: "playing" });
+  const play = useCallback((rec: Recording, narrow = false) => {
+    const at = runPrefix + rec.id;
+    move(at, { ...blank, replay: "playing" }, narrow);
     let i = 0;
     let timer: ReturnType<typeof setTimeout>;
     const done = () => { player.current = null; act({ a: "replay", replay: "done" }); };
     const next = () => {
-      const [at, x] = rec.trace[i++];
+      const [t, x] = rec.trace[i++];
       act(x);
       if (i >= rec.trace.length) return done();
       /* 긴 기다림은 줄이고 나머지는 두 배 빠르게 재생합니다. */
-      timer = setTimeout(next, Math.min(900, (rec.trace[i][0] - at) / 2));
+      timer = setTimeout(next, Math.min(900, (rec.trace[i][0] - t) / 2));
     };
     player.current = {
       cancel: () => { clearTimeout(timer); player.current = null; },
       skip: () => { clearTimeout(timer); while (i < rec.trace.length) act(rec.trace[i++][1]); done(); },
     };
     next();
-  }, [act, open]);
+    return at;
+  }, [act, move]);
 
-  return { state, restored, send, open, play, stop: () => abort.current?.abort(), skip: () => player.current?.skip(), hasScreen: !!state.files[ENTRY] };
+  const remove = useCallback((which: string) => {
+    if (which === now.current.id) move("", blank, false);
+    setThreads(removeThread(which));
+  }, [move]);
+  const rename = useCallback((which: string, title: string) => setThreads(renameThread(which, title)), []);
+
+  return { state, id, phone, threads, send, open, enter, play, remove, rename, stop: () => run.current?.abort.abort(), skip: () => player.current?.skip() };
 }

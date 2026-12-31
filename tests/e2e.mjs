@@ -36,7 +36,7 @@ async function generate() {
   await page.route("**/api/agent", async (r) => { seen.push(r.request().postDataJSON()); await r.fulfill({ body: turns[seen.length - 1], contentType: "application/x-ndjson" }); });
   await page.goto(base);
   await page.getByLabel("요청 내용").fill("출고 현황판을 만들어 줘");
-  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  await page.getByRole("button", { name: "시작하기" }).click();
   await page.getByText("출고 현황 화면을 만들었습니다.").waitFor({ timeout: 30000 });
   const out = seen.slice(1).map((b) => b.results.map((r) => r.output));
   assert.match(out[0][0], /Types:[\s\S]*Not in Anvil: Nope/);
@@ -46,15 +46,70 @@ async function generate() {
   assert.match(out[3][0], /read-only/);
   assert.match(out[5][0], /No problems/, out[5][0]);
   await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "오늘의 출고" }).waitFor();
-  await page.getByText("디자인 규칙 10개 중 10개 통과").waitFor();
+  await page.getByRole("button", { name: "디자인 규칙 10개 중 10개 통과" }).waitFor();
   await page.waitForTimeout(700);
   await shot(page, "work");
   await page.reload();
   await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "오늘의 출고" }).waitFor();
-  await page.getByRole("button", { name: "코드", exact: true }).click();
+  await page.getByRole("tab", { name: "코드" }).click();
+  await page.waitForTimeout(300);
   await shot(page, "code");
   const [zip] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "코드 내려받기" }).click()]);
   if (dir) await zip.saveAs(`${dir}/screen.zip`);
+  /* 대화 목록: 다른 화면에 갔다가 돌아오고, 이름을 바꾸고, 지웁니다. */
+  const name = "출고 현황판을 만들어 줘";
+  await page.getByRole("link", { name: "새 화면" }).click();
+  await page.getByRole("heading", { name: "새 화면 만들기" }).waitFor();
+  await page.getByRole("link", { name }).click();
+  await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "오늘의 출고" }).waitFor();
+  await page.getByRole("button", { name: `${name} 더 보기` }).click();
+  await page.getByRole("menuitem", { name: "이름 바꾸기" }).click();
+  await page.getByLabel("대화 이름").fill("출고판");
+  await page.getByRole("button", { name: "저장" }).click();
+  await page.getByRole("link", { name: "출고판" }).waitFor();
+  await page.getByRole("button", { name: "출고판 더 보기" }).click();
+  await page.getByRole("menuitem", { name: "삭제" }).click();
+  await page.getByRole("button", { name: "삭제" }).click();
+  await page.getByText("아직 대화가 없습니다").waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");
+}
+/* 만드는 도중 다른 대화로 옮기면, 만들던 것은 멈춘 채 저장되고 새 대화에는 섞이지 않아야 합니다. */
+async function switching() {
+  const page = await open();
+  await page.route("**/api/agent", async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.fulfill({ body: lines({ t: "text", d: "늦은 답" }, end()) }).catch(() => {}); });
+  await page.goto(base);
+  await page.getByLabel("요청 내용").fill("첫 요청");
+  await page.getByRole("button", { name: "시작하기" }).click();
+  await page.getByText("생각하는 중").waitFor();
+  await page.getByRole("link", { name: "디자인 시스템" }).click();
+  await page.getByRole("heading", { name: "Anvil", exact: true }).waitFor();
+  await page.getByRole("link", { name: "새 화면" }).click();
+  await page.getByText("반품 처리").click();
+  await page.getByRole("button", { name: "시작하기" }).click();
+  await page.getByText("‘반품 처리’ 화면을 열었습니다").waitFor();
+  await page.waitForTimeout(3000);
+  assert.equal(await page.getByText("늦은 답").count(), 0);
+  assert.equal(await page.getByText("멈췄습니다").count(), 0);
+  await page.getByRole("link", { name: "첫 요청" }).click();
+  await page.getByText("멈췄습니다").waitFor();
+}
+/* 첨부한 이미지는 줄여서 보내고, 실행 기록에서 이어 가면 새 대화가 됩니다. */
+async function attach() {
+  const page = await open();
+  const sent = [];
+  await page.route("**/api/agent", (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ body: lines({ t: "text", d: "**확인**했습니다." }, end()) }); });
+  await page.goto(`${base}/chat/run-check`);
+  await page.getByRole("button", { name: "끝으로 가기" }).click();
+  await page.locator("input[type=file]").setInputFiles("public/shots/driver.png");
+  await page.getByLabel("요청 내용").fill("이 그림처럼 바꿔 줘");
+  await shot(page, "attach");
+  await page.keyboard.press("Enter");
+  await page.getByText("확인했습니다.").waitFor();
+  assert.equal(sent[0].user.image.mediaType, "image/jpeg");
+  assert.ok(sent[0].user.files.includes("/src/App.tsx"));
+  assert.ok(!page.url().includes("run-"));
+  await page.reload();
+  await page.getByText("확인했습니다.").waitFor();
 }
 async function sealed() {
   /* 생성된 코드가 바깥으로 나가거나 우리 사이트의 저장소를 읽지 못해야 합니다. */
@@ -88,9 +143,10 @@ async function pages() {
   await page.waitForTimeout(600);
   await shot(page, "home");
   for (const [name, text] of [["오늘 출고 현황", "오늘 출고 현황"], ["반품 처리", "반품"]]) {
-    await page.getByRole("button", { name }).first().click();
+    await page.getByText(name, { exact: true }).click();
+    await page.getByRole("button", { name: "시작하기" }).click();
     await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: text, exact: true }).waitFor();
-    await page.getByRole("button", { name: "새로 만들기" }).click();
+    await page.getByRole("link", { name: "새 화면" }).click();
   }
   await page.goto(`${base}/design-system`);
   await page.waitForTimeout(500);
@@ -106,9 +162,12 @@ async function replay() {
   await shot(page, "replay");
   await page.getByRole("button", { name: "끝으로 가기" }).click();
   await page.frameLocator("iframe:not([aria-hidden])").getByRole("heading", { name: "창고 재고 비교" }).waitFor();
-  await page.getByText("디자인 규칙 10개 중 10개 통과").waitFor();
+  await page.getByRole("button", { name: "디자인 규칙 10개 중 10개 통과" }).waitFor();
   await page.waitForTimeout(500);
   await shot(page, "replay-end");
+  await page.getByRole("button", { name: "밝기 바꾸기" }).click();
+  await page.waitForTimeout(500);
+  await shot(page, "dark");
 }
 async function phone() {
   const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -119,11 +178,16 @@ async function phone() {
     await shot(page, `phone${path.replace(/\W/g, "_")}`);
   }
   await page.goto(`${base}/?lang=ko`);
-  await page.getByRole("button", { name: "배송 기사용 화면" }).click();
+  await page.getByText("배송 기사용 화면").click();
+  await page.getByRole("button", { name: "시작하기" }).click();
+  await page.getByRole("tab", { name: "대화" }).click();
+  await page.waitForTimeout(500);
+  await shot(page, "phone-chat");
+  await page.getByRole("tab", { name: "화면" }).click();
   await page.waitForTimeout(1200);
   await shot(page, "phone-work");
 }
-const checks = { generate, sealed, errors, pages, replay, phone };
+const checks = { generate, switching, attach, sealed, errors, pages, replay, phone };
 const result = await Promise.allSettled(Object.values(checks).map((f) => f()));
 Object.keys(checks).forEach((k, i) => console.log(result[i].status === "fulfilled" ? "통과" : "실패", k, result[i].reason?.message?.slice(0, 900) ?? ""));
 if (problems.length) console.log("콘솔 오류:", [...new Set(problems)].slice(0, 8));

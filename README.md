@@ -4,13 +4,14 @@
 
 **[데모 열기](https://acme-ui-generation-agent.vercel.app)** (가입 없이 쓸 수 있습니다)
 
-![Agent가 만든 멈춘 설비 찾기 화면](public/shots/machines.png)
+![왼쪽에서 대화하고 오른쪽에서 결과를 보는 작업 화면](docs/app.png)
 
 > acme와 Anvil, 화면 속 데이터는 모두 이 데모를 위해 새로 만든 가상의 것입니다.
 
 ## 할 수 있는 일
 
 - 말이나 화면 이미지로 요청하면 화면을 만들고, 이어서 고쳐 달라고 할 수 있습니다.
+- 왼쪽 채팅에서 Agent가 일하는 과정을 보고, 오른쪽 Artifact에서 미리보기와 코드를 오갑니다. 대화는 브라우저에 저장되어 다시 열 수 있습니다.
 - 컴퓨터와 휴대폰 너비로 미리 보고, 코드를 Vite 프로젝트로 내려받을 수 있습니다.
 - 미리 만들어 둔 화면에서 시작하거나, 저장된 실행 기록으로 Agent가 일하는 과정을 볼 수 있습니다.
 - 디자인 시스템 문서에서 토큰, 아이콘, 컴포넌트를 볼 수 있습니다. Agent도 같은 원본을 읽습니다.
@@ -72,6 +73,11 @@ npm run test:e2e                          # 화면 동작과 iframe 격리 (Play
 | `src/lib/agent` | 프롬프트, 도구, 모델, 사용량 제한 |
 | `src/lib` | 도구 실행, 디자인 규칙, 대화 상태 |
 | `src/ui`, `src/app` | 작업 화면과 문서 화면 |
+| `src/components` | 작업 화면에 쓰는 shadcn/ui와 AI Elements |
+
+## 오픈 소스
+
+작업 화면은 [shadcn/ui](https://ui.shadcn.com)(MIT)와 [Vercel AI Elements](https://github.com/vercel/ai-elements)(Apache 2.0)로 만들었습니다. 바꾼 부분은 [`NOTICE`](src/components/ai-elements/NOTICE)에 적었습니다. Agent가 만드는 화면은 이와 별개로 Anvil만 씁니다.
 
 ## 글꼴
 

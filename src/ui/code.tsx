@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useRef } from "react";
-import { cx } from "@/lib/cx";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "cn";
+import { FileTree, FileTreeFile, FileTreeFolder } from "@/components/ai-elements/file-tree";
 import { shared, type Files } from "~/lib/project";
 import { useSettings } from "./settings";
 
@@ -24,33 +25,52 @@ export function Source({ code, live }: { code: string; live?: boolean }) {
   const body = useMemo(() => paint(code), [code]);
   useEffect(() => { if (live && box.current) box.current.scrollTop = box.current.scrollHeight; }, [code, live]);
   return (
-    <div ref={box} tabIndex={0} className="h-full overflow-auto bg-surface font-mono text-caption">
+    <div ref={box} tabIndex={0} className="h-full overflow-auto bg-background font-mono text-xs leading-5">
       <div className="flex min-w-max py-4">
-        <pre aria-hidden className="sticky left-0 bg-surface pr-4 pl-4 text-right text-ink-faint select-none">{code.split("\n").map((_, i) => i + 1).join("\n")}</pre>
-        <pre className={cx("pr-6", live && "caret")}><code>{body}</code></pre>
+        <pre aria-hidden className="sticky left-0 bg-background pr-4 pl-4 text-right text-muted-foreground select-none">{code.split("\n").map((_, i) => i + 1).join("\n")}</pre>
+        <pre className={cn("pr-6", live && "caret")}><code>{body}</code></pre>
       </div>
     </div>
   );
 }
 
+type Node = { name: string; path: string; children?: Node[] };
+function tree(paths: string[]): Node[] {
+  const root: Node[] = [];
+  for (const p of paths) {
+    let at = root;
+    const parts = p.slice(1).split("/");
+    parts.forEach((name, i) => {
+      const path = `/${parts.slice(0, i + 1).join("/")}`;
+      let n = at.find((x) => x.path === path);
+      if (!n) at.push((n = { name, path, children: i < parts.length - 1 ? [] : undefined }));
+      at = n.children ?? [];
+    });
+  }
+  const sort = (l: Node[]) => { l.sort((a, b) => +!!b.children - +!!a.children || a.name.localeCompare(b.name)); l.forEach((n) => n.children && sort(n.children)); return l; };
+  return sort(root);
+}
+const Branch = ({ nodes }: { nodes: Node[] }) => nodes.map((n) => (n.children ? <FileTreeFolder key={n.path} path={n.path} name={n.name}><Branch nodes={n.children} /></FileTreeFolder> : <FileTreeFile key={n.path} path={n.path} name={n.name} title={n.path} />));
+
 export function CodeView({ files, path, onPath }: { files: Files; path: string; onPath: (p: string) => void }) {
   const { t } = useSettings();
-  const lists = [{ title: t("yours"), paths: Object.keys(files).sort() }, { title: t("shared"), paths: Object.keys(shared).sort() }];
+  const nodes = useMemo(() => tree([...Object.keys(shared), ...Object.keys(files)]), [files]);
+  /* Agent가 만든 파일이 먼저 보이도록 디자인 시스템 폴더는 접어 둡니다. */
+  const [open, setOpen] = useState(() => new Set(["/src", "/src/components", ...(path.includes("/acme/") ? ["/src/components/acme"] : [])]));
   const code = files[path] ?? shared[path] ?? "";
   return (
     <div className="flex h-full flex-col md:flex-row">
-      <nav aria-label={t("code")} className="hidden w-52 shrink-0 overflow-y-auto border-r border-line bg-canvas py-3 md:block">
-        {lists.map((l) => (
-          <div key={l.title} className="pb-4">
-            <p className="px-4 pb-1 text-caption font-semibold text-ink-faint">{l.title}</p>
-            {l.paths.map((p) => <button key={p} type="button" aria-current={p === path} onClick={() => onPath(p)} title={p} className={cx("block w-full truncate px-4 py-1 text-left font-mono text-caption -outline-offset-2", p === path ? "bg-brand-soft font-semibold text-ink" : "text-ink-soft hover:bg-sunken")}>{p.replace("/src/", "").replace("components/", "")}</button>)}
-          </div>
-        ))}
-      </nav>
-      <select aria-label={t("code")} value={path} onChange={(e) => onPath(e.target.value)} className="h-10 border-b border-line bg-canvas px-3 font-mono text-caption md:hidden">
-        {lists.map((l) => <optgroup key={l.title} label={l.title}>{l.paths.map((p) => <option key={p}>{p}</option>)}</optgroup>)}
+      <div className="hidden w-1/4 min-w-48 shrink-0 overflow-auto border-r md:block">
+        <FileTree aria-label={t("code")} className="rounded-none border-0 text-xs" expanded={open} onExpandedChange={setOpen} selectedPath={path} onSelect={(p) => { if (p in files || p in shared) onPath(p); else setOpen((o) => { const n = new Set(o); if (!n.delete(p)) n.add(p); return n; }); }}><Branch nodes={nodes} /></FileTree>
+      </div>
+      <select aria-label={t("code")} value={path} onChange={(e) => onPath(e.target.value)} className="h-10 border-b bg-background px-3 font-mono text-xs md:hidden">
+        <optgroup label={t("yours")}>{Object.keys(files).sort().map((p) => <option key={p}>{p}</option>)}</optgroup>
+        <optgroup label={t("shared")}>{Object.keys(shared).sort().map((p) => <option key={p}>{p}</option>)}</optgroup>
       </select>
-      <div className="min-h-0 min-w-0 flex-1"><Source code={code} /></div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <p className="border-b px-4 py-2 font-mono text-xs text-muted-foreground max-md:hidden">{path.slice(1)}{path in shared && ` · ${t("shared")}`}</p>
+        <div className="min-h-0 flex-1"><Source code={code} /></div>
+      </div>
     </div>
   );
 }

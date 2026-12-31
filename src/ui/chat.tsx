@@ -81,7 +81,7 @@ function group(items: Item[]) {
   return out;
 }
 
-function Files() {
+export function Attached() {
   const { t } = useSettings();
   const { files, remove } = usePromptInputAttachments();
   if (!files.length) return null;
@@ -177,7 +177,7 @@ export function Chat({ onSend }: { onSend: () => void }) {
           {!!ideas.length && <Suggestions className="w-auto flex-wrap whitespace-normal pb-2">{ideas.map((x) => <Suggestion key={x.en} suggestion={x[lang]} onClick={(v) => { setText(v); document.getElementById("prompt")?.focus(); }} />)}</Suggestions>}
           {state.replay === "done" && !state.running && <p className="pb-2 text-sm text-muted-foreground">{t("replayed")}</p>}
           <PromptInput accept="image/*" maxFiles={1} globalDrop onError={(e) => setBad(e.code === "accept")} onSubmit={submit}>
-            <Files />
+            <Attached />
             <PromptInputBody>
               <PromptInputTextarea id="prompt" aria-label={t("request")} maxLength={limits.promptChars} value={text} placeholder={t(asked || opened ? "followup" : "placeholder")} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && state.running) e.preventDefault(); }} />
